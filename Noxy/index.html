@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>NoxyDLC — HvH Solution</title>
+  <!-- Tailwind CSS (для разработки, в проде замените на сборку) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #0F0C1B;
+      --bg-card: #161224;
+      --lavender-light: #E0B0FF;
+      --lavender-soft: #B39DDB;
+      --lavender-mid: #7E57C2;
+      --red-accent: #FF3B5C;
+      --glow-lavender: 0 0 15px rgba(224, 176, 255, 0.6);
+      --glass-border: rgba(224, 176, 255, 0.25);
+      --glass-bg: rgba(22, 18, 36, 0.5);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg-deep);
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+      transition: background 0.3s ease;
+    }
+
+    .lavender-vignette {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(126, 87, 194, 0.2) 100%);
+      transition: opacity 0.15s ease, background 0.2s;
+      opacity: 0.8;
+    }
+
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 2rem;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 0 20px rgba(224, 176, 255, 0.1);
+    }
+
+    .neon-title {
+      font-weight: 800;
+      font-size: clamp(3rem, 12vw, 6rem);
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #E0B0FF 0%, #B39DDB 40%, #7E57C2 80%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 20px rgba(224, 176, 255, 0.7)) drop-shadow(0 0 40px rgba(126, 87, 194, 0.5));
+      transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s;
+      will-change: transform, filter;
+      cursor: default;
+      text-shadow: 0 0 30px rgba(224, 176, 255, 0.7);
+    }
+
+    .beat-shake {
+      animation: beatShake 0.25s ease-out;
+    }
+
+    @keyframes beatShake {
+      0% { transform: translateX(0) scale(1); }
+      25% { transform: translateX(6px) scale(1.03); }
+      50% { transform: translateX(-3px) scale(1.01); }
+      75% { transform: translateX(2px) scale(1.02); }
+      100% { transform: translateX(0) scale(1); }
+    }
+
+    .pulse-glow {
+      animation: pulseGlow 0.3s ease-out;
+    }
+
+    @keyframes pulseGlow {
+      0% { filter: drop-shadow(0 0 10px rgba(224, 176, 255, 0.9)); }
+      50% { filter: drop-shadow(0 0 35px rgba(224, 176, 255, 1)) drop-shadow(0 0 60px rgba(126, 87, 194, 0.8)); }
+      100% { filter: drop-shadow(0 0 20px rgba(224, 176, 255, 0.7)); }
+    }
+
+    .eq-bar {
+      width: 4px;
+      background: linear-gradient(to top, #7E57C2, #E0B0FF);
+      border-radius: 4px;
+      margin: 0 2px;
+      transition: height 0.08s ease;
+      box-shadow: 0 0 10px rgba(224, 176, 255, 0.5);
+    }
+
+    #splash-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 12, 27, 0.98);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2rem;
+      transition: opacity 0.8s ease, visibility 0.8s;
+    }
+
+    #splash-overlay.hidden-splash {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-text {
+      font-size: clamp(1.8rem, 5vw, 3.5rem);
+      font-weight: 600;
+      color: #E0B0FF;
+      opacity: 0;
+      filter: blur(10px);
+      transition: opacity 0.6s, filter 0.6s;
+      letter-spacing: -0.02em;
+      text-align: center;
+    }
+
+    .splash-red {
+      color: #FF3B5C;
+      font-weight: 900;
+      font-size: clamp(2.5rem, 8vw, 6rem);
+      text-shadow: 0 0 30px rgba(255, 59, 92, 0.6);
+      opacity: 0;
+      filter: blur(15px);
+      transition: opacity 0.8s, filter 0.8s;
+    }
+
+    .splash-btn {
+      background: transparent;
+      border: 2px solid #E0B0FF;
+      color: #E0B0FF;
+      padding: 1rem 3rem;
+      border-radius: 50px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.3s;
+      opacity: 0;
+      transform: translateY(20px);
+      box-shadow: 0 0 20px rgba(224, 176, 255, 0.3);
+    }
+
+    .splash-btn:hover {
+      background: rgba(224, 176, 255, 0.15);
+      box-shadow: 0 0 35px rgba(224, 176, 255, 0.6);
+      transform: translateY(20px) scale(1.05);
+    }
+
+    .player-glass {
+      background: rgba(22, 18, 36, 0.7);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(224, 176, 255, 0.3);
+      border-radius: 3rem;
+      padding: 0.8rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1.2rem;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    }
+
+    .eq-container {
+      display: flex;
+      align-items: center;
+      height: 28px;
+      gap: 2px;
+    }
+
+    .volume-slider {
+      -webkit-appearance: none;
+      width: 80px;
+      height: 4px;
+      background: linear-gradient(90deg, #E0B0FF, #7E57C2);
+      border-radius: 10px;
+      outline: none;
+    }
+
+    .volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      background: #E0B0FF;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #E0B0FF;
+      cursor: pointer;
+    }
+
+    .control-btn {
+      background: transparent;
+      border: none;
+      color: #E0B0FF;
+      cursor: pointer;
+      font-size: 1.5rem;
+      transition: transform 0.2s, text-shadow 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .control-btn:hover {
+      transform: scale(1.1);
+      text-shadow: 0 0 15px #E0B0FF;
+    }
+
+    .audio-status {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      background: rgba(15, 12, 27, 0.9);
+      border: 1px solid rgba(224, 176, 255, 0.3);
+      border-radius: 20px;
+      padding: 8px 16px;
+      color: #E0B0FF;
+      font-size: 12px;
+      z-index: 50;
+      display: none;
+    }
+
+    @media (max-width: 640px) {
+      .player-glass {
+        padding: 0.6rem 1rem;
+        gap: 0.8rem;
+      }
+      .volume-slider {
+        width: 50px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Splash Overlay -->
+  <div id="splash-overlay">
+    <div class="splash-text" id="splash-line1">Это лучшее, что может быть</div>
+    <div class="splash-red" id="splash-line2">NoxyDLC</div>
+    <button class="splash-btn" id="splash-start-btn">▶ CLICK TO ENTER</button>
+  </div>
+
+  <!-- Лавандовое виньетирование -->
+  <div class="lavender-vignette" id="vignette"></div>
+
+  <!-- Статус аудио -->
+  <div class="audio-status" id="audio-status"></div>
+
+  <!-- Главный контент -->
+  <main class="relative z-10 flex flex-col items-center justify-center min-h-screen px-6 py-10">
+    
+    <!-- ВЕРХНИЙ ПЛЕЕР -->
+    <div class="w-full max-w-3xl flex justify-center md:justify-end mb-10 md:mb-6">
+      <div class="player-glass">
+        <button class="control-btn" id="play-pause-btn" title="Play/Pause">
+          <span id="play-icon">▶</span>
+        </button>
+        <div class="eq-container" id="eq-bars">
+          <div class="eq-bar" style="height: 8px;"></div>
+          <div class="eq-bar" style="height: 12px;"></div>
+          <div class="eq-bar" style="height: 18px;"></div>
+          <div class="eq-bar" style="height: 10px;"></div>
+          <div class="eq-bar" style="height: 14px;"></div>
+          <div class="eq-bar" style="height: 6px;"></div>
+          <div class="eq-bar" style="height: 16px;"></div>
+        </div>
+        <input type="range" id="volume-slider" class="volume-slider" min="0" max="1" step="0.01" value="0.8">
+      </div>
+    </div>
+
+    <!-- HERO СЕКЦИЯ -->
+    <section class="w-full max-w-5xl flex flex-col items-center text-center">
+      <h1 class="neon-title" id="main-title">NoxyDLC</h1>
+      <p class="mt-4 text-xl md:text-2xl font-medium tracking-wide" style="color: #B39DDB; text-shadow: 0 0 12px rgba(179, 157, 219, 0.8);">
+        Лучшее HvH решение на данный момент
+      </p>
+      <div class="mt-8 w-24 h-1 bg-gradient-to-r from-transparent via-lavender-light to-transparent rounded-full"></div>
+    </section>
+
+    <!-- Дополнительный контент -->
+    <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-4xl">
+      <div class="glass-card p-6 text-center hover:scale-105 transition-transform duration-300">
+        <div class="text-4xl mb-3">⚡</div>
+        <h3 class="font-bold text-lg" style="color: #E0B0FF;">Реактивность</h3>
+        <p class="text-sm" style="color: #B39DDB;">Полная синхронизация с басом</p>
+      </div>
+      <div class="glass-card p-6 text-center hover:scale-105 transition-transform duration-300">
+        <div class="text-4xl mb-3">🎯</div>
+        <h3 class="font-bold text-lg" style="color: #E0B0FF;">Точность</h3>
+        <p class="text-sm" style="color: #B39DDB;">Алгоритм анализа бита</p>
+      </div>
+      <div class="glass-card p-6 text-center hover:scale-105 transition-transform duration-300">
+        <div class="text-4xl mb-3">🌙</div>
+        <h3 class="font-bold text-lg" style="color: #E0B0FF;">Лаванда</h3>
+        <p class="text-sm" style="color: #B39DDB;">Неоновый киберпанк</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- АУДИО ЭЛЕМЕНТ -->
+  <audio id="bg-music" preload="auto" loop crossorigin="anonymous"></audio>
+
+  <script>
+    (function() {
+      // ========== ЭЛЕМЕНТЫ ==========
+      const splashOverlay = document.getElementById('splash-overlay');
+      const splashLine1 = document.getElementById('splash-line1');
+      const splashLine2 = document.getElementById('splash-line2');
+      const splashBtn = document.getElementById('splash-start-btn');
+      
+      const audio = document.getElementById('bg-music');
+      const playPauseBtn = document.getElementById('play-pause-btn');
+      const playIcon = document.getElementById('play-icon');
+      const volumeSlider = document.getElementById('volume-slider');
+      const eqBars = document.querySelectorAll('.eq-bar');
+      const mainTitle = document.getElementById('main-title');
+      const vignette = document.getElementById('vignette');
+      const audioStatus = document.getElementById('audio-status');
+      
+      // ========== НАСТРОЙКА АУДИО ==========
+      const AUDIO_PATH = 'Myzik/Ne_pravelno.mp3';
+      
+      function showAudioStatus(message, isError = false) {
+        audioStatus.style.display = 'block';
+        audioStatus.innerHTML = message;
+        if (isError) {
+          audioStatus.style.borderColor = '#FF3B5C';
+          audioStatus.style.color = '#FF3B5C';
+        } else {
+          audioStatus.style.borderColor = 'rgba(224, 176, 255, 0.3)';
+          audioStatus.style.color = '#E0B0FF';
+        }
+      }
+      
+      function hideAudioStatus() {
+        audioStatus.style.display = 'none';
+      }
+      
+      // Устанавливаем источник аудио
+      audio.src = AUDIO_PATH;
+      
+      // Обработчик успешной загрузки
+      audio.addEventListener('loadeddata', () => {
+        console.log('✅ Аудиофайл успешно загружен');
+        showAudioStatus('✅ Аудиофайл загружен');
+        setTimeout(hideAudioStatus, 2000);
+      });
+      
+      // Обработчик ошибки загрузки
+      audio.addEventListener('error', (e) => {
+        console.error('❌ Ошибка загрузки аудио:', e);
+        showAudioStatus('⚠️ Ошибка загрузки. Запустите через localhost!', true);
+      });
+      
+      // Попытка загрузить аудио
+      audio.load();
+      
+      // ========== WEB AUDIO API ==========
+      let audioCtx = null;
+      let analyser = null;
+      let source = null;
+      let dataArray = null;
+      let isBeatActive = false;
+      
+      function initAudioContext() {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return false;
+          audioCtx = new AudioContext();
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          
+          try {
+            source = audioCtx.createMediaElementSource(audio);
+            source.connect(analyser);
+            analyser.connect(audioCtx.destination);
+          } catch (e) {
+            console.error('Ошибка создания аудио-контекста:', e);
+            return false;
+          }
+          
+          dataArray = new Uint8Array(analyser.frequencyBinCount);
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return true;
+      }
+      
+      // ========== АУДИО-РЕАКТИВНОСТЬ ==========
+      function detectBeatAndAnimate() {
+        if (!analyser || !dataArray) return;
+        
+        analyser.getByteFrequencyData(dataArray);
+        
+        let bassSum = 0;
+        const bassRange = 20; 
+        for (let i = 0; i < bassRange; i++) {
+          bassSum += dataArray[i];
+        }
+        const bassAverage = bassSum / bassRange;
+        
+        const threshold = 130; 
+        
+        if (bassAverage > threshold && !isBeatActive) {
+          isBeatActive = true;
+          
+          mainTitle.classList.remove('beat-shake', 'pulse-glow');
+          void mainTitle.offsetWidth;
+          mainTitle.classList.add('beat-shake', 'pulse-glow');
+          
+          mainTitle.style.filter = 'drop-shadow(0 0 35px rgba(224, 176, 255, 1)) drop-shadow(0 0 70px rgba(126, 87, 194, 0.9))';
+          
+          vignette.style.opacity = '1';
+          vignette.style.background = 'radial-gradient(ellipse at center, transparent 30%, rgba(126, 87, 194, 0.45) 100%)';
+          
+          animateEqBars(true);
+          
+          setTimeout(() => {
+            mainTitle.style.filter = 'drop-shadow(0 0 20px rgba(224, 176, 255, 0.7)) drop-shadow(0 0 40px rgba(126, 87, 194, 0.5))';
+            vignette.style.opacity = '0.8';
+            vignette.style.background = 'radial-gradient(ellipse at center, transparent 40%, rgba(126, 87, 194, 0.2) 100%)';
+            isBeatActive = false;
+            animateEqBars(false);
+          }, 250);
+        } else if (bassAverage <= threshold) {
+          if (!isBeatActive) {
+            vignette.style.opacity = '0.8';
+            vignette.style.background = 'radial-gradient(ellipse at center, transparent 40%, rgba(126, 87, 194, 0.2) 100%)';
+          }
+        }
+        
+        updateEqBarsWithRandom();
+      }
+      
+      function animateEqBars(strong) {
+        eqBars.forEach(bar => {
+          const randomHeight = strong ? 22 + Math.random() * 14 : 8 + Math.random() * 8;
+          bar.style.height = `${randomHeight}px`;
+        });
+      }
+      
+      function updateEqBarsWithRandom() {
+        eqBars.forEach(bar => {
+          const targetHeight = isBeatActive ? 20 : 6 + Math.random() * 14;
+          bar.style.height = `${targetHeight}px`;
+        });
+      }
+      
+      function startBeatLoop() {
+        if (!audioCtx) return;
+        const loop = () => {
+          detectBeatAndAnimate();
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      }
+      
+      // ========== УПРАВЛЕНИЕ ПЛЕЕРОМ ==========
+      function togglePlay() {
+        if (!audioCtx) {
+          const success = initAudioContext();
+          if (!success) {
+            showAudioStatus('⚠️ Web Audio API не поддерживается', true);
+            return;
+          }
+        }
+        
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        
+        if (audio.paused) {
+          audio.play().then(() => {
+            playIcon.textContent = '⏸';
+            showAudioStatus('▶ Воспроизведение');
+            setTimeout(hideAudioStatus, 1500);
+          }).catch(err => {
+            console.error('Ошибка воспроизведения:', err);
+            showAudioStatus('⚠️ Ошибка воспроизведения', true);
+          });
+        } else {
+          audio.pause();
+          playIcon.textContent = '▶';
+        }
+      }
+      
+      playPauseBtn.addEventListener('click', togglePlay);
+      
+      volumeSlider.addEventListener('input', (e) => {
+        audio.volume = parseFloat(e.target.value);
+      });
+      audio.volume = parseFloat(volumeSlider.value);
+      
+      // ========== SPLASH ИНТРО ==========
+      function showSplashSequence() {
+        setTimeout(() => {
+          splashLine1.style.opacity = '1';
+          splashLine1.style.filter = 'blur(0px)';
+        }, 200);
+        
+        setTimeout(() => {
+          splashLine2.style.opacity = '1';
+          splashLine2.style.filter = 'blur(0px)';
+        }, 900);
+        
+        setTimeout(() => {
+          splashBtn.style.opacity = '1';
+          splashBtn.style.transform = 'translateY(0)';
+        }, 1600);
+      }
+      
+      window.addEventListener('load', () => {
+        showSplashSequence();
+      });
+      
+      splashBtn.addEventListener('click', async () => {
+        const ctxInit = initAudioContext();
+        
+        try {
+          if (ctxInit && audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+          }
+          await audio.play();
+          playIcon.textContent = '⏸';
+        } catch (e) {
+          console.warn('Не удалось запустить аудио автоматически');
+          showAudioStatus('⚠️ Нажмите ▶ для воспроизведения', true);
+          setTimeout(hideAudioStatus, 3000);
+        }
+        
+        splashOverlay.classList.add('hidden-splash');
+        startBeatLoop();
+        
+        gsap.fromTo('main > *', 
+          { opacity: 0, y: 30 }, 
+          { opacity: 1, y: 0, duration: 0.8, stagger: 0.1, ease: 'power3.out' }
+        );
+      });
+      
+      audio.addEventListener('play', () => {
+        if (!audioCtx) initAudioContext();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        playIcon.textContent = '⏸';
+        startBeatLoop();
+      });
+      
+      audio.addEventListener('pause', () => {
+        playIcon.textContent = '▶';
+      });
+      
+      audio.volume = parseFloat(volumeSlider.value);
+      
+      setInterval(() => {
+        if (!audio.paused && isBeatActive === false) {
+          updateEqBarsWithRandom();
+        }
+      }, 200);
+      
+    })();
+  </script>
+</body>
+</html>
